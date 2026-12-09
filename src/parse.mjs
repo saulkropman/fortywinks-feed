@@ -92,8 +92,15 @@ export function parseProduct(html, url) {
 
   // Delivery & returns accordion (same for all variants)
   let delivery = '';
-  const acc = text.match(/"id":"delivery-returns","label":"[^"]*","body":"(\$L?[0-9a-f]+)"/);
-  if (acc) delivery = clean(reactText(acc[1], rows).replace(/^## (.*)\n(?!\n)/gm, '## $1\n'));
+  // The body is either a reference ("$L94") or the element tree inline.
+  const acc = text.match(/"id":"delivery-returns","label":"[^"]*","body":/);
+  if (acc) {
+    const start = acc.index + acc[0].length;
+    let body;
+    if (text[start] === '"') body = JSON.parse(text.slice(start, text.indexOf('"', start + 1) + 1));
+    else { try { body = JSON.parse(grabJSON(text, start)); } catch { body = ''; } }
+    delivery = clean(reactText(body, rows));
+  }
 
   // Axis labels: values like "natural" are shown as "Natural"
   const axisLabel = {};
