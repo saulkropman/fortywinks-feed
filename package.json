@@ -1,0 +1,11 @@
+{
+  "name": "fortywinks-feed",
+  "private": true,
+  "type": "module",
+  "description": "Daily Forty Winks AU product feed (one row per variant) with change tracking",
+  "scripts": {
+    "refresh": "node src/run.mjs",
+    "test": "node test/mock-run.mjs test/pages /tmp/fw-test && node test/mock-run.mjs test/pages /tmp/fw-test bump"
+  },
+  "engines": { "node": ">=20" }
+}

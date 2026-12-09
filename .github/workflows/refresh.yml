@@ -1,0 +1,56 @@
+name: Refresh Forty Winks AU feed
+
+on:
+  schedule:
+    - cron: '23 18 * * *'   # 4:23am Brisbane, once a day (GitHub can start scheduled runs late)
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Only scrape this many products (0 = all). For testing.'
+        required: false
+        default: '0'
+      urls:
+        description: 'Only these product URLs, comma-separated (testing)'
+        required: false
+        default: ''
+      provider:
+        description: 'auto (Litescrape, then backups), litescrape, zyte, zenrows or brightdata'
+        required: false
+        default: 'auto'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scrape and compare
+        env:
+          LIMIT: ${{ github.event.inputs.limit || '0' }}
+          ONLY_URLS: ${{ github.event.inputs.urls || '' }}
+          PROVIDER: ${{ github.event.inputs.provider || 'auto' }}
+          LITESCRAPE_API_KEY: ${{ secrets.LITESCRAPE_API_KEY }}
+          ZYTE_API_KEY: ${{ secrets.ZYTE_API_KEY }}
+          ZENROWS_API_KEY: ${{ secrets.ZENROWS_API_KEY }}
+          BRIGHTDATA_API_KEY: ${{ secrets.BRIGHTDATA_API_KEY }}
+          BRIGHTDATA_ZONE: ${{ secrets.BRIGHTDATA_ZONE }}
+        run: node src/run.mjs
+      - name: Save results to the repo
+        if: always()
+        run: |
+          git config user.name "fortywinks-feed-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Feed refresh $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && break; sleep 5; done
