@@ -65,7 +65,12 @@ export function reactText(node, rows, depth = 0) {
     if (node[0] === '$' && typeof node[1] === 'string') {
       const tag = node[1], props = node[3] || {};
       if (tag === 'svg' || tag === 'path' || tag === 'img') return '';
-      const inner = reactText(props.children, rows, depth + 1);
+      let inner = reactText(props.children, rows, depth + 1);
+      // Keep links: "Terms & conditions (https://...)"
+      if (typeof props.href === 'string' && inner.trim() && !/^(mailto|tel):/.test(props.href)) {
+        const url = props.href.startsWith('/') ? 'https://www.fortywinks.com.au' + props.href : props.href;
+        inner = inner.trim() + ' (' + url + ')';
+      }
       if (/^h[1-6]$/.test(tag)) return '\n## ' + inner.trim() + '\n';
       if (tag === 'p' || tag === 'div' || tag === 'li' || tag === 'hr') return '\n' + (tag === 'li' ? '- ' : '') + inner + '\n';
       return inner;

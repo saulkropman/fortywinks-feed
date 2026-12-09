@@ -25,10 +25,14 @@ the page opens on.
 ## Columns (main feed)
 
 - **IDs and links:** `product_id`, `sku`, `product_name`, `variant_name`, `product_url`, `variant_url` (opens the page on that exact variant, e.g. `?size=King&feel=Medium`)
-- **About:** `brand`, `category`, `subcategory`, `summary`, `description` (includes "Five reasons why you'll love it" and "The specs"), `features` (all feature names, `|` separated), `feature_details` (JSON: title + description)
+- **About:** `brand` ("Forty Winks" for their own range, which has no brand on the site), `category`, `subcategory`, `summary`, `description` (includes "Five reasons why you'll love it" and "The specs"), `features` (all feature names, `|` separated), `feature_details` (JSON: title + description)
 - **Options:** `size`, `feel` (firmness), `colour`, `other_options` (e.g. headboard type, storage type)
+- **Size & feel:** `mattress_size_cm` (the bed size in cm, e.g. Queen = `153 x 203`, for mattresses, bases, frames, bedheads, protectors and quilts), `feel_description` (the site's wording for that feel), `feel_guide` (the site's full firmness scale, on mattresses)
+- **Goes with:** `goes_with_skus` (the products the page pairs with this one, e.g. the matching base) and `goes_with` (JSON: SKU, name and link of each one that is in the feed)
 - **Specs:** `dimensions` (as shown, mm), `width_mm`, `height_mm`, `length_mm`, `weight`, `warranty_years`, `care_instructions`, `tipover_warning`
 - **Help:** `faqs` (JSON: `[{"q":..,"a":..}]`), `delivery_returns` (the Delivery & returns text), `brochure_url` (PDF, when there is one)
+
+Links inside text are kept as `text (https://...)`.
 - **Images:** `main_image_url`, `image_urls` (JSON array, full size from Salsify)
 - **Buying:** `price` (AUD, NSW metro price; set `PRICE_REGION` to `qld`, `sa`, `wa` etc. to change), `on_sale`, `available`, `web_sellable`, `quick_ship`
 - `last_changed_utc`, `last_checked_utc`
@@ -47,7 +51,8 @@ Order: **Litescrape** (browser mode, about $0.00015 a page, so about 5 cents a r
 (tries its cheap mode, switches to its browser if blocked), then ZenRows, then Bright Data. Only services
 with a key set are used.
 
-Each run first checks the main service can fetch a page. If it can't, the run moves to the next one.
+The site blocks about 1 in 3 first tries at random, so each page gets 4 tries with growing waits,
+2 pages at a time. Each run first checks the main service can fetch a page. If it can't, the run moves to the next one.
 Pages that fail are retried at the end through the next service.
 
 Repo secrets (Settings > Secrets and variables > Actions):

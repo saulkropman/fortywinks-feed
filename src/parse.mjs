@@ -10,11 +10,12 @@ const PRICE_REGION = process.env.PRICE_REGION || 'nsw';
 export const COLUMNS = [
   'product_id', 'sku', 'product_name', 'variant_name', 'brand', 'category', 'subcategory',
   'product_url', 'variant_url', 'is_default_variant',
-  'size', 'feel', 'colour', 'other_options',
+  'size', 'feel', 'colour', 'other_options', 'mattress_size_cm', 'feel_description',
   'price', 'on_sale', 'available', 'web_sellable', 'quick_ship',
   'summary', 'description', 'features', 'feature_details',
   'dimensions', 'width_mm', 'height_mm', 'length_mm', 'weight', 'warranty_years',
-  'care_instructions', 'tipover_warning', 'faqs', 'delivery_returns', 'brochure_url',
+  'care_instructions', 'tipover_warning', 'faqs', 'delivery_returns', 'brochure_url', 'feel_guide',
+  'goes_with_skus', 'goes_with',
   'main_image_url', 'image_urls',
   'last_changed_utc', 'last_checked_utc',
 ];
@@ -22,7 +23,7 @@ export const COLUMNS = [
 // Columns that are the same for every variant of a product (used for the grouped file).
 export const PRODUCT_COLUMNS = ['product_id', 'product_name', 'brand', 'category', 'subcategory', 'product_url',
   'summary', 'description', 'features', 'warranty_years', 'care_instructions', 'tipover_warning', 'faqs',
-  'delivery_returns', 'brochure_url', 'main_image_url'];
+  'delivery_returns', 'brochure_url', 'feel_guide', 'main_image_url'];
 
 const clean = s => String(s ?? '').replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 const decodeEntities = s => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -31,7 +32,12 @@ const decodeEntities = s => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').rep
 // Description HTML to readable text: headings become "## ", list items "- ", strong labels kept.
 export function htmlToText(html) {
   return clean(decodeEntities(String(html || '')
-    .replace(/<a [^>]*href="([^"]+\.pdf)"[^>]*>(.*?)<\/a>/gi, '$2')
+    .replace(/See details <a [^>]*href="([^"]+)"[^>]*>\s*here\s*<\/a>\.?/gi, (_, h) => 'Details: ' + (h.startsWith('/') ? BASE + h : h))
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, (_, href, t) => {
+      const url = href.startsWith('/') ? BASE + href : href;
+      const label = t.replace(/<[^>]+>/g, '').trim();
+      return /^(see details|click )?here\.?$|^see details here\.?$/i.test(label) ? 'Details: ' + url : `${label} (${url})`;
+    })
     .replace(/<h[1-6][^>]*>/gi, '\n## ').replace(/<\/h[1-6]>/gi, '\n')
     .replace(/<li[^>]*>/gi, '\n- ').replace(/<\/(p|ul|ol|div)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, '')));
@@ -106,6 +112,22 @@ export function parseProduct(html, url) {
   const axisLabel = {};
   for (const ax of model.axes || []) for (const o of ax.options || []) axisLabel[ax.key + '|' + o.value] = o.label || o.value;
 
+  // Size & feel guide (mattresses and bases): cm sizes per bed size, and the firmness scale.
+  // Fallback: the site's own mattress size table (from its size guide), for pages without the guide.
+  const sizeCm = new Map([['single', '92 x 188'], ['long single', '92 x 203'], ['king single', '107 x 203'], ['double', '138 x 188'],
+    ['queen', '153 x 203'], ['king', '183 x 203'], ['super king', '203 x 203']]);
+  let feelGuide = '';
+  const gi = text.indexOf('"sizeFeelGuide":{');
+  if (gi >= 0) {
+    try {
+      const g = JSON.parse(grabJSON(text, gi + 16));
+      for (const it of g.sizing?.items || []) if (it.metric?.width) sizeCm.set(it.name.toLowerCase(), `${parseFloat(it.metric.width)} x ${parseFloat(it.metric.length)}`);
+      if ((model.axes || []).some(a => a.key === 'feel') && g.feel?.items?.length)
+        feelGuide = clean([g.feel.intro, ...g.feel.items.map(i => `- ${i.name}: ${i.description}`)].join('\n'));
+    } catch {}
+  }
+  const isBed = /mattress|bases|bed frames|bedheads|protector|quilt|bunk|trundle/i.test(cats.join(' ') + ' ' + (ld.name || ''));
+
   const def = model.defaultSelections || {};
   const out = [];
   for (const v of model.variants) {
@@ -119,13 +141,14 @@ export function parseProduct(html, url) {
     const images = (v.images || []).map(i => i.src).filter(Boolean);
     const faqs = parseFaqs(v.faqs);
     const other = Object.fromEntries(Object.entries(sel).filter(([k]) => !['size', 'feel', 'colour'].includes(k)));
-    const isDefault = Object.keys(def).length > 0 && Object.entries(def).every(([k, val]) => sel[k] === val);
+    const comfort = feats.find(f => /comfort level/i.test(f.title));
+    const isDefault = model.variants.length === 1 || (Object.keys(def).length > 0 && Object.entries(def).every(([k, val]) => (v.selections || {})[k] === val));
     out.push({
       product_id: productId,
       sku: v.sku || v.id,
       product_name: ld.name || String(v.name || '').split(',')[0],
       variant_name: v.name || '',
-      brand: ld.brand?.name || '',
+      brand: ld.brand?.name || 'Forty Winks', // their own range has no brand on the site
       category: title(cats[0]),
       subcategory: title(cats[1]),
       product_url: productUrl,
@@ -134,6 +157,8 @@ export function parseProduct(html, url) {
       size: sel.size || '',
       feel: sel.feel || '',
       colour: sel.colour ? (axisLabel['colour|' + sel.colour] || title(sel.colour)) : '',
+      mattress_size_cm: isBed && sel.size ? (sizeCm.get(String(sel.size).toLowerCase()) || '') : '',
+      feel_description: comfort ? `${comfort.title}: ${comfort.description}` : '',
       other_options: Object.keys(other).length ? Object.entries(other).map(([k, val]) => `${k.replace(/_/g, ' ')}: ${val}`).join(' | ') : '',
       price: priceFor(v.prices),
       on_sale: v.saleFlags?.onSale ? 'true' : 'false',
@@ -153,9 +178,13 @@ export function parseProduct(html, url) {
       faqs: JSON.stringify(faqs),
       delivery_returns: delivery,
       brochure_url: brochure,
+      feel_guide: feelGuide,
+      goes_with_skus: (v.associatedProductKeys || []).join(' | '),
+      goes_with: '', // filled in by run.mjs from the feed (name + link of each SKU)
       main_image_url: images[0] || '',
       image_urls: JSON.stringify(images),
     });
   }
+  if (!out.some(r => r.is_default_variant === 'true')) out[0].is_default_variant = 'true';
   return { ok: true, rows: out };
 }

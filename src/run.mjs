@@ -27,8 +27,8 @@ const ORDER = (process.env.SERVICE_ORDER || 'litescrape,zyte,zenrows,brightdata'
 const WANT = (process.env.PROVIDER || 'auto').toLowerCase();
 let PROVIDER = ORDER.includes(WANT) ? WANT : ORDER[0] || 'direct';
 const nextService = cur => ORDER[ORDER.indexOf(cur) + 1] || ORDER.find(n => n !== cur) || '';
-const CONCURRENCY = Number(process.env.CONCURRENCY || (PROVIDER === 'direct' ? 1 : 3));
-const DELAY_MS = Number(process.env.DELAY_MS || (PROVIDER === 'direct' ? 6000 : 1500));
+const CONCURRENCY = Number(process.env.CONCURRENCY || (PROVIDER === 'direct' ? 1 : 2));
+const DELAY_MS = Number(process.env.DELAY_MS || (PROVIDER === 'direct' ? 6000 : 2500));
 const MIN_OK_SHARE = 0.8; // below this, keep the old feed and fail the run
 
 const FEED = path.join(DATA, 'fortywinks-au-products.csv');
@@ -108,11 +108,12 @@ async function fetchOnce(url, kind) {
   return { status: 200, text };
 }
 
-async function get(url, kind = 'page', tries = 3) {
+// Forty Winks blocks about 1 in 3 first tries at random (tested Dec 2026), so pages get 4 tries.
+async function get(url, kind = 'page', tries = Number(process.env.TRIES || 4)) {
   let last;
   for (let t = 1; t <= tries; t++) {
     try { return await fetchOnce(url, kind); }
-    catch (e) { last = e; log(`try ${t} ${url}: ${e.message}`); await sleep(5000 * t); }
+    catch (e) { last = e; log(`try ${t} ${url}: ${e.message.slice(0, 160)}`); if (t < tries) await sleep(Number(process.env.RETRY_WAIT_MS ?? 8000) * t); }
   }
   throw last;
 }
@@ -138,6 +139,7 @@ async function productUrls(prevRows) {
 
 // ---------- grouping ----------
 const uniq = a => [...new Set(a.filter(Boolean))];
+const uniqBy = (a, k) => [...new Map(a.map(x => [k(x), x])).values()];
 function groupRows(rows) {
   const by = new Map();
   for (const r of rows) { if (!by.has(r.product_id)) by.set(r.product_id, []); by.get(r.product_id).push(r); }
@@ -155,6 +157,7 @@ function groupRows(rows) {
       other_options: uniq(vs.map(v => v.other_options)).join(' || '),
       price_from: prices.length ? Math.min(...prices) : '',
       price_to: prices.length ? Math.max(...prices) : '',
+      goes_with: JSON.stringify(uniqBy(vs.flatMap(v => { try { return JSON.parse(v.goes_with || '[]'); } catch { return []; } }), x => x.sku)),
       any_available: vs.some(v => v.available === 'true') ? 'true' : 'false',
       variants: JSON.stringify(vs.map(v => ({ sku: v.sku, size: v.size, feel: v.feel, colour: v.colour, options: v.other_options, dimensions: v.dimensions, price: v.price, available: v.available, url: v.variant_url }))),
       image_urls: uniq(vs.flatMap(v => { try { return JSON.parse(v.image_urls); } catch { return []; } })).length ? JSON.stringify(uniq(vs.flatMap(v => { try { return JSON.parse(v.image_urls); } catch { return []; } }))) : '[]',
@@ -164,12 +167,12 @@ function groupRows(rows) {
   }).sort((a, b) => a.product_id.localeCompare(b.product_id));
 }
 const GROUPED_COLUMNS = [...PRODUCT_COLUMNS, 'default_sku', 'variant_count', 'skus', 'sizes', 'feels', 'colours', 'other_options',
-  'price_from', 'price_to', 'any_available', 'variants', 'image_urls', 'last_changed_utc', 'last_checked_utc'];
+  'price_from', 'price_to', 'goes_with', 'any_available', 'variants', 'image_urls', 'last_changed_utc', 'last_checked_utc'];
 
 // ---------- diff ----------
 const PRICE = ['price', 'on_sale'];
 const STOCK = ['available', 'web_sellable', 'quick_ship'];
-const IGNORE = new Set(['last_changed_utc', 'last_checked_utc']);
+const IGNORE = new Set(['last_changed_utc', 'last_checked_utc', 'goes_with', 'feel_description']);
 const typeOf = f => PRICE.includes(f) ? 'price' : STOCK.includes(f) ? 'stock' : 'content';
 // Text that comes back blank keeps its last good value (guards against a half-loaded page).
 const KEEP_IF_BLANK = ['brand', 'category', 'subcategory', 'summary', 'description', 'features', 'feature_details', 'dimensions',
@@ -300,6 +303,22 @@ export async function main() {
   }
   for (const c of changes) c.run_utc = now;
 
+  // Feel description: some brands (e.g. Sealy) don't tag a comfort level, so use the site's own
+  // wording for the same feel from other products.
+  const feelText = new Map();
+  for (const r of next) if (r.feel && r.feel_description) feelText.set(r.feel.toLowerCase(), r.feel_description);
+  const FEEL_ALIAS = { 'super firm': 'extra firm', 'extra firm': 'super firm', 'ultra plush': 'plush', 'medium firm': 'firm' };
+  for (const r of next) if (r.feel && !r.feel_description) {
+    const f = r.feel.toLowerCase();
+    r.feel_description = feelText.get(f) || feelText.get(FEEL_ALIAS[f]) || '';
+  }
+
+  // "Goes with": turn the SKUs each page links to into names and links, using the feed itself.
+  const bySku = new Map(next.map(r => [r.sku, r]));
+  for (const r of next) {
+    const items = String(r.goes_with_skus || '').split(' | ').filter(Boolean).map(s => bySku.get(s)).filter(Boolean);
+    r.goes_with = items.length ? JSON.stringify(items.map(i => ({ sku: i.sku, name: i.variant_name, url: i.variant_url }))) : '';
+  }
   next.sort((a, b) => a.product_id.localeCompare(b.product_id) || a.sku.localeCompare(b.sku));
   const changeCols = ['run_utc', 'change_type', 'sku', 'product_id', 'field', 'old_value', 'new_value'];
   fs.writeFileSync(FEED, toCSV(COLUMNS, next));
