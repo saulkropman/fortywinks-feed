@@ -23,7 +23,7 @@ const ZYTE_KEY = process.env.ZYTE_API_KEY || '';
 const ZENROWS_KEY = process.env.ZENROWS_API_KEY || '';
 const BRIGHTDATA_KEY = process.env.BRIGHTDATA_API_KEY || '', BRIGHTDATA_ZONE = process.env.BRIGHTDATA_ZONE || 'web_unlocker1';
 const KEYS = { litescrape: LITESCRAPE_KEY, zyte: ZYTE_KEY, zenrows: ZENROWS_KEY, brightdata: BRIGHTDATA_KEY };
-const ORDER = (process.env.SERVICE_ORDER || 'litescrape,zyte,zenrows,brightdata').split(',').map(s => s.trim()).filter(s => KEYS[s]);
+const ORDER = (process.env.SERVICE_ORDER || 'zyte,litescrape,zenrows,brightdata').split(',').map(s => s.trim()).filter(s => KEYS[s]);
 const WANT = (process.env.PROVIDER || 'auto').toLowerCase();
 let PROVIDER = ORDER.includes(WANT) ? WANT : ORDER[0] || 'direct';
 const nextService = cur => ORDER[ORDER.indexOf(cur) + 1] || ORDER.find(n => n !== cur) || '';
@@ -196,8 +196,12 @@ export async function main() {
     for (let i = ORDER.indexOf(PROVIDER); ; i++) {
       if (i >= ORDER.length) throw new Error('no scraping service could fetch a page');
       PROVIDER = ORDER[i];
-      try { await fetchOnce(probe, 'page'); log(`${PROVIDER} health check ok`); break; }
-      catch (e) { log(`${PROVIDER} health check failed: ${e.message.slice(0, 160)}`); }
+      let ok = false;
+      for (let t = 1; t <= 3 && !ok; t++) { // the site blocks some tries at random, so allow 3
+        try { await fetchOnce(probe, 'page'); ok = true; log(`${PROVIDER} health check ok (try ${t})`); }
+        catch (e) { log(`${PROVIDER} health check try ${t} failed: ${e.message.slice(0, 160)}`); if (t < 3) await sleep(5000); }
+      }
+      if (ok) break;
     }
   }
 

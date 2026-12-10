@@ -47,8 +47,9 @@ product covers all its sizes and feels. About 320 products, so about 320 fetches
 ## Scraping services
 
 Forty Winks blocks plain requests (HTTP 403), so pages go through a scraping service with a real browser.
-Order: **Litescrape** (browser mode, about $0.00015 a page, so about 5 cents a run), then **Zyte**
-(tries its cheap mode, switches to its browser if blocked), then ZenRows, then Bright Data. Only services
+Order: **Zyte** (cheap raw mode; it got every page in testing, switching to its browser only if
+blocked), then **Litescrape** (browser mode, about $0.00015 a page; about 1 in 3 first tries blocked),
+then ZenRows, then Bright Data. Only services
 with a key set are used.
 
 The site blocks about 1 in 3 first tries at random, so each page gets 4 tries with growing waits,
@@ -56,11 +57,11 @@ The site blocks about 1 in 3 first tries at random, so each page gets 4 tries wi
 Pages that fail are retried at the end through the next service.
 
 Repo secrets (Settings > Secrets and variables > Actions):
-- `LITESCRAPE_API_KEY` (main)
-- `ZYTE_API_KEY` (backup)
+- `ZYTE_API_KEY` (main)
+- `LITESCRAPE_API_KEY` (backup)
 - optional: `ZENROWS_API_KEY`, `BRIGHTDATA_API_KEY`, `BRIGHTDATA_ZONE`
 
-To change the order, set `SERVICE_ORDER` in the workflow, e.g. `zyte,litescrape`.
+To change the order, set `SERVICE_ORDER` in the workflow, e.g. `litescrape,zyte`.
 
 ## Safety
 
