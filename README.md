@@ -34,7 +34,7 @@ the page opens on.
 
 Links inside text are kept as `text (https://...)`.
 - **Images:** `main_image_url`, `image_urls` (JSON array, full size from Salsify)
-- **Buying:** `price` (AUD, NSW metro price; set `PRICE_REGION` to `qld`, `sa`, `wa` etc. to change), `on_sale`, `available`, `web_sellable`, `quick_ship`
+- **Buying:** `price` (AUD, the site's default region price; set `PRICE_REGION` to `nsw`, `qld`, `sa`, `wa` etc. to change), `on_sale`, `available`, `web_sellable`, `quick_ship`
 - `last_changed_utc`, `last_checked_utc`
 
 `change_type` is one of `price`, `stock`, `content`, `new_sku`, `removed_sku`.

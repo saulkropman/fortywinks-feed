@@ -4,8 +4,9 @@
 import { decodeFlight, grabJSON, resolveRef, reactText } from './flight.mjs';
 
 export const BASE = 'https://www.fortywinks.com.au';
-// Price shown on the site depends on region. qld/nsw/sa/wa/ss and the dearer fnq/wareg (remote) zones.
-const PRICE_REGION = process.env.PRICE_REGION || 'nsw';
+// Price depends on region (qld/nsw/sa/wa/ss and the dearer remote fnq/wareg). Default: the region the
+// site itself shows by default (model.priceRegion, "ss"), which matches the page's Google data.
+const PRICE_REGION = process.env.PRICE_REGION || '';
 
 export const COLUMNS = [
   'product_id', 'sku', 'product_name', 'variant_name', 'brand', 'category', 'subcategory',
@@ -62,10 +63,10 @@ function parseDims(d) {
   return { width_mm: get('W'), height_mm: get('H'), length_mm: get('L') };
 }
 
-function priceFor(prices) {
+function priceFor(prices, region) {
   if (!prices) return '';
   if (typeof prices.price === 'number') return prices.price; // some pages already pick a region
-  const p = prices[PRICE_REGION] || prices.nsw || Object.values(prices)[0];
+  const p = prices[PRICE_REGION || region] || prices.ss || prices.nsw || Object.values(prices)[0];
   return p?.price ?? '';
 }
 
@@ -160,7 +161,7 @@ export function parseProduct(html, url) {
       mattress_size_cm: isBed && sel.size ? (sizeCm.get(String(sel.size).toLowerCase()) || '') : '',
       feel_description: comfort ? `${comfort.title}: ${comfort.description}` : '',
       other_options: Object.keys(other).length ? Object.entries(other).map(([k, val]) => `${k.replace(/_/g, ' ')}: ${val}`).join(' | ') : '',
-      price: priceFor(v.prices),
+      price: priceFor(v.prices, model.priceRegion),
       on_sale: v.saleFlags?.onSale ? 'true' : 'false',
       available: v.available === false ? 'false' : 'true',
       web_sellable: v.isWebSellable === false ? 'false' : 'true',
