@@ -30,7 +30,7 @@ the page opens on.
 - **Size & feel:** `mattress_size_cm` (the bed size in cm, e.g. Queen = `153 x 203`, for mattresses, bases, frames, bedheads, protectors and quilts), `feel_description` (the site's wording for that feel), `feel_guide` (the site's full firmness scale, on mattresses)
 - **Goes with:** `goes_with_skus` (the products the page pairs with this one, e.g. the matching base) and `goes_with` (JSON: SKU, name and link of each one that is in the feed)
 - **Specs:** `dimensions` (as shown, mm), `width_mm`, `height_mm`, `length_mm`, `weight`, `warranty_years`, `care_instructions`, `tipover_warning`
-- **Help:** `faqs` (JSON: `[{"q":..,"a":..}]`), `delivery_returns` (the Delivery & returns text), `brochure_url` (PDF, when there is one)
+- **Help:** `faqs` (JSON: `[{"q":..,"a":..}]`), `delivery_returns` (the Delivery & returns text)
 
 Links inside text are kept as `text (https://...)`.
 - **Images:** `main_image_url`, `image_urls` (JSON array, full size from Salsify)
@@ -74,3 +74,5 @@ To change the order, set `SERVICE_ORDER` in the workflow, e.g. `litescrape,zyte`
 
 Actions tab > Refresh Forty Winks AU feed > Run workflow. Set `limit` to e.g. 5 for a quick test.
 Locally: `npm run refresh` (Node 20+). `npm test` runs it against saved pages with a fake service.
+
+Brochures are left out on purpose: no brochure column, and brochure links are removed from descriptions.

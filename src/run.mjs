@@ -176,7 +176,7 @@ const IGNORE = new Set(['last_changed_utc', 'last_checked_utc', 'goes_with', 'fe
 const typeOf = f => PRICE.includes(f) ? 'price' : STOCK.includes(f) ? 'stock' : 'content';
 // Text that comes back blank keeps its last good value (guards against a half-loaded page).
 const KEEP_IF_BLANK = ['brand', 'category', 'subcategory', 'summary', 'description', 'features', 'feature_details', 'dimensions',
-  'weight', 'warranty_years', 'care_instructions', 'delivery_returns', 'brochure_url', 'main_image_url'];
+  'weight', 'warranty_years', 'care_instructions', 'delivery_returns', 'main_image_url'];
 const KEEP_IF_EMPTY_JSON = ['faqs', 'image_urls'];
 
 export async function main() {

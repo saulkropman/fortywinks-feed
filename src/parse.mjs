@@ -15,7 +15,7 @@ export const COLUMNS = [
   'price', 'on_sale', 'available', 'web_sellable', 'quick_ship',
   'summary', 'description', 'features', 'feature_details',
   'dimensions', 'width_mm', 'height_mm', 'length_mm', 'weight', 'warranty_years',
-  'care_instructions', 'tipover_warning', 'faqs', 'delivery_returns', 'brochure_url', 'feel_guide',
+  'care_instructions', 'tipover_warning', 'faqs', 'delivery_returns', 'feel_guide',
   'goes_with_skus', 'goes_with',
   'main_image_url', 'image_urls',
   'last_changed_utc', 'last_checked_utc',
@@ -24,7 +24,7 @@ export const COLUMNS = [
 // Columns that are the same for every variant of a product (used for the grouped file).
 export const PRODUCT_COLUMNS = ['product_id', 'product_name', 'brand', 'category', 'subcategory', 'product_url',
   'summary', 'description', 'features', 'warranty_years', 'care_instructions', 'tipover_warning', 'faqs',
-  'delivery_returns', 'brochure_url', 'feel_guide', 'main_image_url'];
+  'delivery_returns', 'feel_guide', 'main_image_url'];
 
 const clean = s => String(s ?? '').replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 const decodeEntities = s => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -33,6 +33,9 @@ const decodeEntities = s => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').rep
 // Description HTML to readable text: headings become "## ", list items "- ", strong labels kept.
 export function htmlToText(html) {
   return clean(decodeEntities(String(html || '')
+    // No brochures: drop any paragraph/list item linking a PDF or mentioning a brochure
+    .replace(/<(p|li)[^>]*>(?:(?!<\/\1>)[\s\S])*?(\.pdf|brochure)(?:(?!<\/\1>)[\s\S])*?<\/\1>/gi, '')
+    .replace(/<a [^>]*href="[^"]+\.pdf"[^>]*>[\s\S]*?<\/a>/gi, '')
     .replace(/See details <a [^>]*href="([^"]+)"[^>]*>\s*here\s*<\/a>\.?/gi, (_, h) => 'Details: ' + (h.startsWith('/') ? BASE + h : h))
     .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, (_, href, t) => {
       const url = href.startsWith('/') ? BASE + href : href;
@@ -137,7 +140,6 @@ export function parseProduct(html, url) {
     if (!sel.colour) { const c = (String(v.productUrl || '').match(/[?&]colour=([^&]+)/) || [])[1]; if (c) sel.colour = decodeURIComponent(c.replace(/\+/g, ' ')); }
     const descHtml = resolveRef(rows, v.description);
     const description = htmlToText(typeof descHtml === 'string' ? descHtml : '');
-    const brochure = (String(descHtml).match(/href="([^"]+\.pdf)"/i) || [])[1] || '';
     const feats = (v.productFeatureKeys || []).map(k => features.get(k)).filter(Boolean);
     const images = (v.images || []).map(i => i.src).filter(Boolean);
     const faqs = parseFaqs(v.faqs);
@@ -178,7 +180,6 @@ export function parseProduct(html, url) {
       tipover_warning: v.hasTipoverWarning ? 'true' : 'false',
       faqs: JSON.stringify(faqs),
       delivery_returns: delivery,
-      brochure_url: brochure,
       feel_guide: feelGuide,
       goes_with_skus: (v.associatedProductKeys || []).join(' | '),
       goes_with: '', // filled in by run.mjs from the feed (name + link of each SKU)
