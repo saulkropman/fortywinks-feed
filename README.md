@@ -8,7 +8,6 @@ Runs once a day on GitHub Actions (4:23am Brisbane). Reviews are not included.
 | File | What it is |
 |---|---|
 | `fortywinks-au-products.csv` | Full feed. **One row per variant SKU** (each size, feel, colour or storage option). |
-| `fortywinks-au-grouped.csv` | **One row per product.** Lists all sizes, feels, colours, SKUs, a price range, and a `variants` JSON column with each variant's SKU, options, dimensions, price and link. |
 | `latest-changed-rows.csv` | Full rows for SKUs that are new or changed in the latest run. Use this for incremental updates. |
 | `latest-changes.csv` | What changed in the latest run: SKU, field, old value, new value. |
 | `change-log.csv` | Every change ever recorded. |
@@ -19,7 +18,7 @@ Runs once a day on GitHub Actions (4:23am Brisbane). Reviews are not included.
 
 `product_id` is the product's page name (e.g. `crown-posture-bedding-physio-pro-advance-mattress`) and is
 shared by every variant of a product, like Google Shopping's `item_group_id`. Group the main feed by it,
-or use `fortywinks-au-grouped.csv`, which is already grouped. `is_default_variant` marks the variant
+if you need to. `is_default_variant` marks the variant
 the page opens on.
 
 ## Columns (main feed)
@@ -76,3 +75,5 @@ Actions tab > Refresh Forty Winks AU feed > Run workflow. Set `limit` to e.g. 5 
 Locally: `npm run refresh` (Node 20+). `npm test` runs it against saved pages with a fake service.
 
 Brochures are left out on purpose: no brochure column, and brochure links are removed from descriptions.
+
+The feed is a single file, one row per variant SKU, with no grouped file. (Set `GROUPED_FEED=1` in the workflow to bring the grouped file back.)

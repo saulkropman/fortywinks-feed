@@ -2,7 +2,6 @@
 // Fetches every product in the sitemap, builds one row per variant SKU, compares with the
 // last saved feed and writes (in data/):
 //   fortywinks-au-products.csv   full feed, one row per variant SKU
-//   fortywinks-au-grouped.csv    one row per product (variants rolled up by product_id)
 //   latest-changed-rows.csv      full rows for SKUs that are new or changed this run
 //   latest-changes.csv           field-level changes this run (old -> new)
 //   change-log.csv               every change ever, appended
@@ -326,7 +325,8 @@ export async function main() {
   next.sort((a, b) => a.product_id.localeCompare(b.product_id) || a.sku.localeCompare(b.sku));
   const changeCols = ['run_utc', 'change_type', 'sku', 'product_id', 'field', 'old_value', 'new_value'];
   fs.writeFileSync(FEED, toCSV(COLUMNS, next));
-  fs.writeFileSync(GROUPED, toCSV(GROUPED_COLUMNS, groupRows(next)));
+  // One feed only (no grouped file). Set GROUPED_FEED=1 to also write the grouped file.
+  if (process.env.GROUPED_FEED === '1') fs.writeFileSync(GROUPED, toCSV(GROUPED_COLUMNS, groupRows(next)));
   fs.writeFileSync(path.join(DATA, 'latest-changed-rows.csv'), toCSV(COLUMNS, next.filter(r => changedSkus.has(r.sku))));
   fs.writeFileSync(path.join(DATA, 'latest-changes.csv'), toCSV(changeCols, changes));
   const logFile = path.join(DATA, 'change-log.csv');
